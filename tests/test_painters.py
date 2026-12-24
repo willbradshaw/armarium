@@ -21,7 +21,6 @@ class TestFindPainter:
     @pytest.mark.parametrize(
         ("model", "kind", "expected"),
         [
-            (None, OpenAI, "gpt-image-2.5-sunburst"),
             ("gpt-image-2.5-flare", OpenAI, "gpt-image-2.5-flare"),
             (
                 "gpt-image-2.5-flare-2026-09-08",
@@ -45,17 +44,67 @@ class TestFindPainter:
             ValueError,
             match=(
                 f"no painter offers model {model}; choose one of "
-                "gpt-image-2.5-sunburst, gpt-image-2.5-flare, gemini-nano-banana-3"
+                "gemini-nano-banana-3, gpt-image-2.5-sunburst, gpt-image-2.5-flare"
             ),
         ):
             find_painter(model)
 
+    @pytest.mark.parametrize(
+        ("keys", "kind", "expected"),
+        [
+            (
+                {"GEMINI_API_KEY": "g", "OPENAI_API_KEY": "o"},
+                Google,
+                "gemini-nano-banana-3",
+            ),
+            ({"GEMINI_API_KEY": "g"}, Google, "gemini-nano-banana-3"),
+            ({"OPENAI_API_KEY": "o"}, OpenAI, "gpt-image-2.5-sunburst"),
+            (
+                {"GEMINI_API_KEY": "", "OPENAI_API_KEY": "o"},
+                OpenAI,
+                "gpt-image-2.5-sunburst",
+            ),
+        ],
+    )
+    def test_without_a_model_finds_the_first_painter_whose_key_is_set(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        keys: dict[str, str],
+        kind: type,
+        expected: str,
+    ) -> None:
+        for painter in PAINTERS:
+            monkeypatch.delenv(painter.key, raising=False)
+        for name, value in keys.items():
+            monkeypatch.setenv(name, value)
+        painter, chosen = find_painter()
+        assert (type(painter), chosen) == (kind, expected)
+
+    @pytest.mark.parametrize("keys", [{}, {"GEMINI_API_KEY": "", "OPENAI_API_KEY": ""}])
+    def test_without_a_model_needs_a_key(
+        self, monkeypatch: pytest.MonkeyPatch, keys: dict[str, str]
+    ) -> None:
+        for painter in PAINTERS:
+            monkeypatch.delenv(painter.key, raising=False)
+        for name, value in keys.items():
+            monkeypatch.setenv(name, value)
+        with pytest.raises(
+            ValueError,
+            match=("no image model's key is set; set GEMINI_API_KEY or OPENAI_API_KEY"),
+        ):
+            find_painter()
+
+    def test_a_named_model_needs_no_key(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        for painter in PAINTERS:
+            monkeypatch.delenv(painter.key, raising=False)
+        painter, chosen = find_painter("gpt-image-2.5-flare")
+        assert (type(painter), chosen) == (OpenAI, "gpt-image-2.5-flare")
+
 
 class TestPainters:
-    def test_the_first_painter_supplies_the_default(self) -> None:
-        assert PAINTERS[0].default_model == "gpt-image-2.5-sunburst"
+    def test_google_is_asked_before_openai(self) -> None:
+        assert [type(painter) for painter in PAINTERS] == [Google, OpenAI]
 
     def test_each_model_is_offered_by_one_painter(self) -> None:
         names = [name for painter in PAINTERS for name in painter.models()]
         assert len(names) == len(set(names))
-        assert [type(painter) for painter in PAINTERS] == [OpenAI, Google]

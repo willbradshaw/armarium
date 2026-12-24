@@ -139,6 +139,7 @@ def _png(data: bytes) -> bytes:
 class Google:
     """Google's Nano Banana models."""
 
+    key = KEY
     default_model = MODELS[0]
 
     def accepts(self, model: str) -> bool:

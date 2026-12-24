@@ -78,6 +78,7 @@ def _refusal(exc: urllib.error.HTTPError) -> str:
 class OpenAI:
     """OpenAI's GPT Image models."""
 
+    key = KEY
     default_model = MODELS[0]
 
     def accepts(self, model: str) -> bool:

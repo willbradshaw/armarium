@@ -188,7 +188,7 @@ choose to `ingest`. Nothing in the vault changes until then: a new vault keeps
 | Option | Sets | Default |
 | --- | --- | --- |
 | `--count N` | how many candidates to paint | 3 |
-| `--model NAME` | the image model; see [Image models](#image-models) | `gpt-image-2.5-sunburst` |
+| `--model NAME` | the image model; see [Image models](#image-models) | by which key is set |
 | `--reference IMAGE` | an image to send to show the style; repeatable | none |
 | `--sample N` | how many references to draw at random for each candidate | all of them |
 | `--overwrite` | replace the record's earlier candidates | off |
@@ -223,11 +223,15 @@ only models that can paint on a transparent ground, so a model that cannot is
 refused. Each provider charges for what it paints and reads its key from an
 environment variable, so set the key of the provider whose model you choose.
 
+Without `--model`, the command paints with `gemini-nano-banana-3` when
+`GEMINI_API_KEY` is set, and otherwise with `gpt-image-2.5-sunburst` when
+`OPENAI_API_KEY` is set. With neither key set it stops and names both.
+
 #### OpenAI
 
 | Model | Paints |
 | --- | --- |
-| `gpt-image-2.5-sunburst` | with more precision, more slowly; the default |
+| `gpt-image-2.5-sunburst` | with more precision, more slowly; OpenAI's default |
 | `gpt-image-2.5-flare` | faster and more loosely |
 
 A dated snapshot of either, such as `gpt-image-2.5-flare-2026-09-08`, is offered

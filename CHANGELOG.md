@@ -7,6 +7,12 @@
 - Add a Google painter, so `armarium illustrate generate --model
   gemini-nano-banana-3` paints with Nano Banana 3.
 
+### Changed
+
+- Paint with Nano Banana 3 by default when `GEMINI_API_KEY` is set;
+  `armarium illustrate generate` without `--model` otherwise still paints with
+  OpenAI.
+
 ## 1.1.0 (2026-11-01)
 
 ### Added
