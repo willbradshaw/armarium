@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+
+- Update the `setup-uv` and `paths-filter` GitHub Actions to versions that run
+  on Node.js 24.
+
 ## 1.2.0 (2026-12-24)
 
 ### Added
