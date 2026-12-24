@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+from armarium.painters.google import Google
 from armarium.painters.openai import OpenAI
 
 
@@ -96,7 +97,7 @@ class Painter(Protocol):
 
 # Painters in the order they are asked about a model; the first's default
 # model is the default.
-PAINTERS: tuple[Painter, ...] = (OpenAI(),)
+PAINTERS: tuple[Painter, ...] = (OpenAI(), Google())
 
 
 def find_painter(model: str | None = None) -> tuple[Painter, str]:

@@ -216,10 +216,12 @@ describes, such as white, and the references are sent laid on white.
 
 ### Image models
 
-A provider is a service that runs image models. Armarium offers one provider
-for now, OpenAI; others may be added later. `--model` chooses the model, and
-with it the provider that offers it. A provider offers only models that can
-paint on a transparent ground, so a model that cannot is refused.
+A provider is a service that runs image models. Armarium offers two, OpenAI and
+Google. `--model` chooses the model, and with it the provider that offers it;
+everything else about the command works the same with either. A provider offers
+only models that can paint on a transparent ground, so a model that cannot is
+refused. Each provider charges for what it paints and reads its key from an
+environment variable, so set the key of the provider whose model you choose.
 
 #### OpenAI
 
@@ -234,6 +236,19 @@ too. Older models, such as `gpt-image-2`, are not.
 - **Key:** read from `OPENAI_API_KEY`.
 - **References:** at most 16 per request.
 - **Pictures:** 1024 by 1024 pixels, at high quality, as PNG.
+
+#### Google
+
+| Model | Paints |
+| --- | --- |
+| `gemini-nano-banana-3` | Nano Banana 3 |
+
+Older models, such as `gemini-3-pro-image`, are not offered.
+
+- **Key:** read from `GEMINI_API_KEY`; the model needs a key on Google's paid
+  tier.
+- **References:** at most 14 per request.
+- **Pictures:** 1024 by 1024 pixels, as PNG.
 
 ## With an agent
 
