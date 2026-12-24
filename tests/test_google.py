@@ -28,12 +28,20 @@ def picture(kind: str, mode: str = "RGB") -> bytes:
 def image_part(data: bytes, **extra: Any) -> dict[str, Any]:
     """Build the part of an answer that carries an image."""
     encoded = base64.b64encode(data).decode()
-    return {"inlineData": {"mimeType": "image/png", "data": encoded}, **extra}
+    return {
+        "inlineData": {"mimeType": "image/png", "data": encoded},
+        "thoughtSignature": "c2lnbmF0dXJl",
+        **extra,
+    }
 
 
 def answer(*parts: dict[str, Any], **extra: Any) -> bytes:
     """Build an answer whose one candidate carries parts."""
-    candidate = {"content": {"parts": list(parts)}, "finishReason": "STOP"}
+    candidate = {
+        "content": {"parts": list(parts), "role": "model"},
+        "finishReason": "STOP",
+        "index": 0,
+    }
     return json.dumps({"candidates": [candidate], **extra}).encode()
 
 
@@ -184,11 +192,22 @@ class TestPicture:
             (
                 b'{"promptFeedback": {"blockReason": "SAFETY"}, '
                 b'"candidates": [{"finishReason": "NO_IMAGE"}]}',
-                "Google answered without an image: SAFETY",
+                "Google answered without an image: SAFETY: NO_IMAGE",
             ),
             (
                 b'{"candidates": [{"finishReason": "IMAGE_SAFETY"}]}',
                 "Google answered without an image: IMAGE_SAFETY",
+            ),
+            (
+                b'{"candidates": [{"content": {}, "finishReason": "NO_IMAGE", '
+                b'"index": 0}], "modelVersion": "gemini-nano-banana-3"}',
+                "Google answered without an image: NO_IMAGE",
+            ),
+            (
+                b'{"candidates": [{"content": {}, "finishReason": "IMAGE_OTHER", '
+                b'"index": 0, "finishMessage": "Unable to show the image."}]}',
+                "Google answered without an image: IMAGE_OTHER: "
+                "Unable to show the image.",
             ),
             (
                 b'{"candidates": [{"finishReason": "NO_IMAGE", '

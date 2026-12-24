@@ -89,14 +89,15 @@ def _picture(answer: bytes) -> bytes:
 
     Raises:
         ValueError: The answer holds no picture; the message gives the API's
-            reason, when it sent one.
+            reason and explanation, when it sent them.
     """
-    reason = None
+    reasons: list[object] = []
     try:
         reply = json.loads(answer)
-        reason = (reply.get("promptFeedback") or {}).get("blockReason")
+        reasons.append((reply.get("promptFeedback") or {}).get("blockReason"))
         candidate = reply["candidates"][0]
-        reason = reason or candidate.get("finishReason")
+        reasons.append(candidate.get("finishReason"))
+        reasons.append(candidate.get("finishMessage"))
         images = [
             part["inlineData"]["data"]
             for part in candidate["content"]["parts"]
@@ -104,8 +105,10 @@ def _picture(answer: bytes) -> bytes:
         ]
         return base64.b64decode(images[-1])
     except (AttributeError, IndexError, KeyError, TypeError, ValueError) as exc:
-        why = f": {reason}" if isinstance(reason, str) else ""
-        raise ValueError(f"Google answered without an image{why}") from exc
+        said = [reason for reason in reasons if reason and isinstance(reason, str)]
+        raise ValueError(
+            ": ".join(["Google answered without an image", *said])
+        ) from exc
 
 
 def _png(data: bytes) -> bytes:
