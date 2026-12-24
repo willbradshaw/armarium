@@ -104,6 +104,25 @@ class Painter(Protocol):
 # Painters in the order they are asked about a model. When no model is named,
 # the first whose key is set paints with its default model.
 PAINTERS: tuple[Painter, ...] = (Google(), OpenAI())
+# Named in place of a model: the default model of every painter whose key is
+# set.
+ALL = "all"
+
+
+def _configured() -> list[Painter]:
+    """List the painters whose key is set.
+
+    Returns:
+        list[Painter]: The painters, in the order of PAINTERS.
+
+    Raises:
+        ValueError: No painter's key is set.
+    """
+    painters = [painter for painter in PAINTERS if os.environ.get(painter.key)]
+    if not painters:
+        keys = " or ".join(painter.key for painter in PAINTERS)
+        raise ValueError(f"no image model's key is set; set {keys}")
+    return painters
 
 
 def find_painter(model: str | None = None) -> tuple[Painter, str]:
@@ -121,13 +140,43 @@ def find_painter(model: str | None = None) -> tuple[Painter, str]:
             painter's key is set.
     """
     if model is None:
-        for painter in PAINTERS:
-            if os.environ.get(painter.key):
-                return painter, painter.default_model
-        keys = " or ".join(painter.key for painter in PAINTERS)
-        raise ValueError(f"no image model's key is set; set {keys}")
+        painter = _configured()[0]
+        return painter, painter.default_model
     for painter in PAINTERS:
         if painter.accepts(model):
             return painter, model
     known = ", ".join(name for painter in PAINTERS for name in painter.models())
     raise ValueError(f"no painter offers model {model}; choose one of {known}")
+
+
+def find_painters(models: Sequence[str] | None = None) -> list[tuple[Painter, str]]:
+    """Find the painters that offer several models, ready to paint.
+
+    Args:
+        models: The models' names, or None or none for the default model.
+            ALL stands for the default model of every painter whose key is
+            set.
+
+    Returns:
+        list[tuple[Painter, str]]: Each model to paint with and its painter,
+            in the order named, a model named twice given once.
+
+    Raises:
+        ValueError: No painter offers a model; the key of a model's painter
+            is not set; or no painter's key is set, when one is needed to
+            choose.
+    """
+    if not models:
+        return [find_painter()]
+    found: list[tuple[Painter, str]] = []
+    for name in models:
+        if name == ALL:
+            chosen = [(painter, painter.default_model) for painter in _configured()]
+        else:
+            chosen = [find_painter(name)]
+        named = [model for _, model in found]
+        found += [pair for pair in chosen if pair[1] not in named]
+    for painter, model in found:
+        if not os.environ.get(painter.key):
+            raise ValueError(f"{painter.key} is not set, and {model} needs it")
+    return found

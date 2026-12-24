@@ -187,8 +187,8 @@ choose to `ingest`. Nothing in the vault changes until then: a new vault keeps
 
 | Option | Sets | Default |
 | --- | --- | --- |
-| `--count N` | how many candidates to paint | 3 |
-| `--model NAME` | the image model; see [Image models](#image-models) | by which key is set |
+| `--count N` | how many candidates to paint with each model | 3 |
+| `--model NAME` | an image model, or `all`; repeatable; see [Image models](#image-models) | by which key is set |
 | `--reference IMAGE` | an image to send to show the style; repeatable | none |
 | `--sample N` | how many references to draw at random for each candidate | all of them |
 | `--overwrite` | replace the record's earlier candidates | off |
@@ -204,9 +204,9 @@ reference to a record sends the image its `image` names; a record without an
 image file in the vault is left out, with a warning, as is the record being
 illustrated. Sent all at once, many references average out into one middling
 style, so `sample` draws a few at random for each candidate instead, one request
-per candidate, and the command reports each candidate's draw. If there are more
-references per request than the model takes, the command stops and asks for
-`--sample`.
+per candidate. The command reports each candidate's model and draw. If there
+are more references per request than a model takes, the command stops and asks
+for `--sample`.
 
 ### Ground
 
@@ -226,6 +226,17 @@ environment variable, so set the key of the provider whose model you choose.
 Without `--model`, the command paints with `gemini-nano-banana-3` when
 `GEMINI_API_KEY` is set, and otherwise with `gpt-image-2.5-sunburst` when
 `OPENAI_API_KEY` is set. With neither key set it stops and names both.
+
+To compare models, give `--model` more than once. Each model paints `--count`
+candidates, numbered on from the model before it:
+
+```sh
+armarium illustrate generate "content/Lucky Ring.md" --prompt prompt.txt --count 2 --model gemini-nano-banana-3 --model gpt-image-2.5-sunburst
+```
+
+`--model all` stands for each provider's default model, for every provider
+whose key is set. If the key for a model you name is not set, the command stops
+before it paints anything.
 
 #### OpenAI
 

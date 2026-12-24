@@ -750,7 +750,9 @@ class Painter:
     def __init__(self, short: bool = False) -> None:
         self.calls: list[tuple[str, list[str], str, int, bool]] = []
         self.short = short
+        self.limits: dict[str, int] = {}
 
+    key = "FAKE_API_KEY"
     default_model = "fake-model"
 
     def accepts(self, model: str) -> bool:
@@ -760,7 +762,7 @@ class Painter:
         return ("fake-model",)
 
     def reference_limit(self, model: str) -> int:
-        return 3
+        return self.limits.get(model, 3)
 
     def paint(
         self,
@@ -861,8 +863,10 @@ class TestGenerate:
         fake = Painter()
         monkeypatch.setattr(
             module,
-            "find_painter",
-            lambda model=None: (fake, model or fake.default_model),
+            "find_painters",
+            lambda models=None: [
+                (fake, name) for name in models or [fake.default_model]
+            ],
         )
         return fake
 
@@ -873,11 +877,10 @@ class TestGenerate:
         directory = vault.resolve() / CANDIDATE_DIRECTORY
         assert generation == Generation(
             vault.resolve() / self.RECORD,
-            "fake-model",
             "Gear",
             (
-                Candidate(directory / "Harness-1.png", ()),
-                Candidate(directory / "Harness-2.png", ()),
+                Candidate(directory / "Harness-1.png", "fake-model", ()),
+                Candidate(directory / "Harness-2.png", "fake-model", ()),
             ),
             (),
         )
@@ -911,7 +914,7 @@ class TestGenerate:
             references=mine,
             sample=2,
             count=1,
-            model="fake-model",
+            models=["fake-model"],
         )
         ((text, names, model, count, transparent),) = painter.calls
         assert (text, sorted(names), model, count, transparent) == (
@@ -922,6 +925,40 @@ class TestGenerate:
             True,
         )
         assert generation.candidates[0].references == tuple(names)
+
+    @pytest.mark.parametrize(
+        ("sample", "requests"),
+        [
+            (None, [("one", 2), ("two", 2)]),
+            (1, [("one", 1), ("one", 1), ("two", 1), ("two", 1)]),
+        ],
+    )
+    def test_each_model_paints_its_own_candidates(
+        self,
+        vault: Path,
+        tmp_path: Path,
+        painter: Painter,
+        sample: int | None,
+        requests: list[tuple[str, int]],
+    ) -> None:
+        generation = generate(
+            self.RECORD,
+            "Paint it.",
+            vault,
+            references=[picture(tmp_path / "x.png", (4, 4))],
+            sample=sample,
+            count=2,
+            models=["one", "two"],
+        )
+        directory = vault.resolve() / CANDIDATE_DIRECTORY
+        assert [(c.path, c.model) for c in generation.candidates] == [
+            (directory / "Harness-1.png", "one"),
+            (directory / "Harness-2.png", "one"),
+            (directory / "Harness-3.png", "two"),
+            (directory / "Harness-4.png", "two"),
+        ]
+        assert [(call[2], call[3]) for call in painter.calls] == requests
+        assert all(c.path.is_file() for c in generation.candidates)
 
     def test_reports_references_left_out(self, vault: Path, painter: Painter) -> None:
         add_content("Bare Hook", "Gear", vault, campaign=1)
@@ -952,34 +989,38 @@ class TestGenerate:
             ("empty prompt", "the prompt is empty"),
             ("missing reference", "is not a file"),
             ("too many references", "4 references is more than fake-model takes"),
+            ("too many for one model", "4 references is more than fake-model takes"),
             ("several styles", "styles Gear, Other all apply"),
         ],
     )
     def test_paints_nothing_when_it_cannot_generate(
         self, vault: Path, tmp_path: Path, painter: Painter, setup: str, message: str
     ) -> None:
-        text, references = "Paint it.", None
+        text, references, models = "Paint it.", None, None
         if setup == "empty prompt":
             text = " \n"
         elif setup == "missing reference":
             references = [tmp_path / "missing.png"]
-        elif setup == "too many references":
+        elif setup.startswith("too many"):
             references = [picture(tmp_path / f"{n}.png", (4, 4)) for n in range(4)]
+            if setup == "too many for one model":
+                painter.limits["roomy"] = 9
+                models = ["roomy", "fake-model"]
         else:
             style(vault, "", "Other")
         with pytest.raises(ValueError, match=message):
-            generate(self.RECORD, text, vault, references=references)
+            generate(self.RECORD, text, vault, references=references, models=models)
         assert painter.calls == []
         assert not (vault / CANDIDATE_DIRECTORY).exists()
 
     def test_refuses_a_model_no_painter_offers(self, vault: Path) -> None:
         with pytest.raises(ValueError, match="no painter offers model gpt-image-1"):
-            generate(self.RECORD, "Paint it.", vault, model="gpt-image-1")
+            generate(self.RECORD, "Paint it.", vault, models=["gpt-image-1"])
 
     def test_reports_a_painter_that_paints_too_few(
         self, vault: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         fake = Painter(short=True)
-        monkeypatch.setattr(module, "find_painter", lambda model=None: (fake, "m"))
+        monkeypatch.setattr(module, "find_painters", lambda models=None: [(fake, "m")])
         with pytest.raises(ValueError, match="m painted 2 candidates, not 3"):
             generate(self.RECORD, "Paint it.", vault)

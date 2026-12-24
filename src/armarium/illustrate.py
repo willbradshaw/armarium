@@ -16,7 +16,7 @@ from PIL import Image, ImageChops, ImageOps, UnidentifiedImageError
 from armarium.edit import set_field
 from armarium.index import VaultIndex, read_record
 from armarium.lib import WIKILINK, wikilink_text
-from armarium.painters import Reference, find_painter
+from armarium.painters import Reference, find_painters
 from armarium.parse import Record
 from armarium.style import MAX_BYTES, MAX_EDGE, Style, art_directory, choose_style
 
@@ -435,11 +435,13 @@ class Candidate:
 
     Attributes:
         path: The candidate's file.
+        model: The model that painted it.
         references: The references it was painted from, as named in the
             request.
     """
 
     path: Path
+    model: str
     references: tuple[str, ...]
 
 
@@ -449,14 +451,12 @@ class Generation:
 
     Attributes:
         record: The record they illustrate.
-        model: The model that painted them.
         style: The name of the style whose settings were used, or None.
         candidates: Each candidate, in the order painted.
         omitted: Each style reference left out, with why.
     """
 
     record: Path
-    model: str
     style: str | None
     candidates: tuple[Candidate, ...]
     omitted: tuple[str, ...]
@@ -567,7 +567,7 @@ def generate(
     references: Sequence[Path] | None = None,
     sample: int | None = None,
     count: int = COUNT,
-    model: str | None = None,
+    models: Sequence[str] | None = None,
     overwrite: bool = False,
 ) -> Generation:
     """Paint candidate pictures for a record from a prompt.
@@ -576,7 +576,8 @@ def generate(
     supplies the references, how many to draw for each candidate, and the
     ground: transparent, or opaque for a style stored as black opacity.
     Candidates are written to CANDIDATE_DIRECTORY as NAME-1.png, NAME-2.png
-    and so on, NAME the record's.
+    and so on, NAME the record's. Each model paints its own candidates, one
+    model's after another's.
 
     Args:
         record: The record to illustrate. With a vault, a relative path is
@@ -588,8 +589,9 @@ def generate(
             None for the style's.
         sample: How many references to draw for each candidate, or None for
             the style's.
-        count: How many candidates to paint.
-        model: The model to paint with, or None for the default.
+        count: How many candidates to paint with each model.
+        models: The models to paint with, as find_painters takes them, or
+            None for the default.
         overwrite: Replace existing candidates for the record.
 
     Returns:
@@ -597,7 +599,8 @@ def generate(
 
     Raises:
         ValueError: The record is not one of a vault's records or is a
-            template, or cannot be parsed; the prompt is empty; no painter offers the model; no
+            template, or cannot be parsed; the prompt is empty; a model cannot
+            be painted with, as find_painters describes; no
             style or several apply, as choose_style describes; a reference
             cannot be found or read, or there are more than one request
             takes; a candidate exists; or the painter fails.
@@ -607,7 +610,7 @@ def generate(
     root, path, parsed = read_record(record, vault)
     if not text.strip():
         raise ValueError("the prompt is empty")
-    painter, chosen_model = find_painter(model)
+    painters = find_painters(models)
     chosen = choose_style(root, parsed, style)
     settings = chosen or Style("", "")
     if references is None:
@@ -619,14 +622,16 @@ def generate(
                 raise ValueError(f"reference {image} is not a file")
     sample = settings.sample if sample is None else sample
     per_request = len(images) if sample is None else min(sample, len(images))
-    limit = painter.reference_limit(chosen_model)
-    if per_request > limit:
-        raise ValueError(
-            f"{per_request} references is more than {chosen_model} takes in one "
-            f"request ({limit}); draw fewer with --sample"
-        )
+    for painter, chosen_model in painters:
+        limit = painter.reference_limit(chosen_model)
+        if per_request > limit:
+            raise ValueError(
+                f"{per_request} references is more than {chosen_model} takes in "
+                f"one request ({limit}); draw fewer with --sample"
+            )
     directory = root / CANDIDATE_DIRECTORY
-    outputs = [directory / f"{path.stem}-{n}.png" for n in range(1, count + 1)]
+    total = count * len(painters)
+    outputs = [directory / f"{path.stem}-{n}.png" for n in range(1, total + 1)]
     if not overwrite:
         for output in outputs:
             if output.exists():
@@ -635,27 +640,27 @@ def generate(
                 )
     encoded = {image: _reference(image, settings.opacity) for image in images}
     candidates: list[Candidate] = []
-    for batch, wanted in _batches(images, sample, count):
-        sent = [encoded[image] for image in batch]
-        painted = painter.paint(
-            text,
-            sent,
-            model=chosen_model,
-            count=wanted,
-            transparent=not settings.opacity,
-        )
-        if len(painted) != wanted:
-            raise ValueError(
-                f"{chosen_model} painted {len(painted)} candidates, not {wanted}"
+    for painter, chosen_model in painters:
+        for batch, wanted in _batches(images, sample, count):
+            sent = [encoded[image] for image in batch]
+            painted = painter.paint(
+                text,
+                sent,
+                model=chosen_model,
+                count=wanted,
+                transparent=not settings.opacity,
             )
-        for data in painted:
-            output = outputs[len(candidates)]
-            _write(output, data)
-            names = tuple(reference.name for reference in sent)
-            candidates.append(Candidate(output, names))
+            if len(painted) != wanted:
+                raise ValueError(
+                    f"{chosen_model} painted {len(painted)} candidates, not {wanted}"
+                )
+            for data in painted:
+                output = outputs[len(candidates)]
+                _write(output, data)
+                names = tuple(reference.name for reference in sent)
+                candidates.append(Candidate(output, chosen_model, names))
     return Generation(
         path,
-        chosen_model,
         None if chosen is None else chosen.name,
         tuple(candidates),
         tuple(omitted),

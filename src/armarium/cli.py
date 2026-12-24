@@ -28,7 +28,7 @@ from armarium.lib import SUBTYPES, find_vault, select_vault
 from armarium.logging import configure_logging, logger
 from armarium.merge import merge
 from armarium.note import add_note
-from armarium.painters import PAINTERS
+from armarium.painters import ALL, PAINTERS
 from armarium.player import add_player
 from armarium.relink import Refused, RelinkPlan
 from armarium.rename import rename
@@ -589,14 +589,16 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         type=_positive,
         default=COUNT,
         metavar="N",
-        help=f"candidates to paint (default: {COUNT})",
+        help=f"candidates to paint with each model (default: {COUNT})",
     )
     paint.add_argument(
         "--model",
+        action="append",
+        dest="models",
         help=(
-            "image model to paint with (default: the first of "
+            f"image model to paint with; repeatable, and {ALL} is each of "
             f"{', '.join(painter.default_model for painter in PAINTERS)} "
-            "whose key is set)"
+            "whose key is set (default: the first of those)"
         ),
     )
     paint.add_argument(
@@ -949,7 +951,7 @@ def main() -> None:
                 references=args.references,
                 sample=args.sample,
                 count=args.count,
-                model=args.model,
+                models=args.models,
                 overwrite=args.overwrite,
             )
         except (OSError, ValueError) as exc:
@@ -959,14 +961,14 @@ def main() -> None:
             logger.info("Used style %s", generation.style)
         for note in generation.omitted:
             logger.warning("Left out reference %s", note)
-        logger.info("Painted with %s", generation.model)
         for candidate in generation.candidates:
-            if candidate.references:
-                logger.info(
-                    "%s: painted from %s",
-                    candidate.path.name,
-                    ", ".join(candidate.references),
-                )
+            drawn = ", ".join(candidate.references)
+            logger.info(
+                "%s: painted with %s%s",
+                candidate.path.name,
+                candidate.model,
+                f" from {drawn}" if drawn else "",
+            )
             print(candidate.path)
         return
     if args.command == "handout":
