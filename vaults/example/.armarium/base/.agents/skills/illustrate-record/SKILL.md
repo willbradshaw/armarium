@@ -69,12 +69,15 @@ armarium illustrate generate "PATH" --prompt ".scratch/RECORD.prompt.txt"
 ```
 
 Add `--count N` for another number, and `--overwrite` to replace candidates
-from an earlier run. The command prints each candidate's path, and warns of any
-style reference it left out; pass those warnings on.
+from an earlier run. If the GM wants to compare image models, add `--model all`:
+every model whose key is set then paints that number, so tell the GM the total
+first. The command prints each candidate's path, logs which model painted it,
+and warns of any style reference it left out; pass those warnings on.
 
 ## 4. Have the GM choose
 
-Give the GM the candidates' paths, and say briefly how each differs. The GM
+Give the GM the candidates' paths, and say briefly how each differs and, when
+more than one model painted, which model painted it. The GM
 chooses; do not choose for them. If none will do, ask what to change, adjust
 `visual` with their agreement, and return to step 3.
 
