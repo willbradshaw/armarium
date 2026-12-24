@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- Add a Google painter, so `armarium illustrate generate --model
+  gemini-nano-banana-3` paints with Nano Banana 3.
+
 ## 1.1.0 (2026-11-01)
 
 ### Added
