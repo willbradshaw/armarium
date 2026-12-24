@@ -593,7 +593,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     paint.add_argument(
         "--model",
-        help=f"image model to paint with (default: {PAINTERS[0].default_model})",
+        help=(
+            "image model to paint with (default: the first of "
+            f"{', '.join(painter.default_model for painter in PAINTERS)} "
+            "whose key is set)"
+        ),
     )
     paint.add_argument(
         "--overwrite", action="store_true", help="replace the record's candidates"

@@ -72,6 +72,11 @@ class TestGoogleAccepts:
         assert PAINTER.accepts(model) is expected
 
 
+class TestGoogleKey:
+    def test_names_the_environment_variable(self) -> None:
+        assert PAINTER.key == module.KEY
+
+
 class TestGoogleModels:
     def test_lists_the_default_first(self) -> None:
         assert PAINTER.models() == ("gemini-nano-banana-3",)

@@ -1,5 +1,6 @@
 """Image models that paint a record's picture, each behind one interface."""
 
+import os
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
@@ -31,8 +32,13 @@ class Painter(Protocol):
     """
 
     @property
+    def key(self) -> str:
+        """The environment variable that holds the provider's API key."""
+        ...
+
+    @property
     def default_model(self) -> str:
-        """The model used when none is named."""
+        """The model used when none is named and this painter is chosen."""
         ...
 
     def accepts(self, model: str) -> bool:
@@ -95,25 +101,31 @@ class Painter(Protocol):
         ...
 
 
-# Painters in the order they are asked about a model; the first's default
-# model is the default.
-PAINTERS: tuple[Painter, ...] = (OpenAI(), Google())
+# Painters in the order they are asked about a model. When no model is named,
+# the first whose key is set paints with its default model.
+PAINTERS: tuple[Painter, ...] = (Google(), OpenAI())
 
 
 def find_painter(model: str | None = None) -> tuple[Painter, str]:
     """Find the painter that offers a model.
 
     Args:
-        model: The model's name, or None for the first painter's default.
+        model: The model's name, or None for the default model of the first
+            painter whose key is set.
 
     Returns:
         tuple[Painter, str]: The painter and the model to paint with.
 
     Raises:
-        ValueError: No painter offers the model.
+        ValueError: No painter offers the model, or no model is named and no
+            painter's key is set.
     """
     if model is None:
-        return PAINTERS[0], PAINTERS[0].default_model
+        for painter in PAINTERS:
+            if os.environ.get(painter.key):
+                return painter, painter.default_model
+        keys = " or ".join(painter.key for painter in PAINTERS)
+        raise ValueError(f"no image model's key is set; set {keys}")
     for painter in PAINTERS:
         if painter.accepts(model):
             return painter, model

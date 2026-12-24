@@ -61,6 +61,11 @@ class TestOpenAIAccepts:
         assert PAINTER.accepts(model) is expected
 
 
+class TestOpenAIKey:
+    def test_names_the_environment_variable(self) -> None:
+        assert PAINTER.key == module.KEY
+
+
 class TestOpenAIModels:
     def test_lists_the_default_first(self) -> None:
         assert PAINTER.models() == ("gpt-image-2.5-sunburst", "gpt-image-2.5-flare")
