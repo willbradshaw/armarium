@@ -6,6 +6,8 @@
 
 - Add a Google painter, so `armarium illustrate generate --model
   gemini-nano-banana-3` paints with Nano Banana 3.
+- Let `armarium illustrate generate` take `--model` more than once, and
+  `--model all`, to paint candidates with several models in one run.
 
 ### Changed
 

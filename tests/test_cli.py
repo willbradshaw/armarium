@@ -2427,11 +2427,16 @@ class TestIllustratePromptCommand:
 class TestIllustrateGenerateCommand:
     GENERATION = Generation(
         Path("/v/content/Harness.md"),
-        "gpt-image-2.5-flare",
         "Gear",
         (
-            Candidate(Path("/v/.scratch/illustrate/Harness-1.png"), ("a.png",)),
-            Candidate(Path("/v/.scratch/illustrate/Harness-2.png"), ()),
+            Candidate(
+                Path("/v/.scratch/illustrate/Harness-1.png"),
+                "gemini-nano-banana-3",
+                ("a.png", "b.png"),
+            ),
+            Candidate(
+                Path("/v/.scratch/illustrate/Harness-2.png"), "gpt-image-2.5-flare", ()
+            ),
         ),
         ("[[Hook]] has no image file in the vault",),
     )
@@ -2477,6 +2482,8 @@ class TestIllustrateGenerateCommand:
                 "--count",
                 "3",
                 "--model",
+                "all",
+                "--model",
                 "gpt-image-2.5-flare",
                 "--overwrite",
                 "--vault",
@@ -2494,7 +2501,7 @@ class TestIllustrateGenerateCommand:
                     "references": [Path("x.png"), Path("y.png")],
                     "sample": 1,
                     "count": 3,
-                    "model": "gpt-image-2.5-flare",
+                    "models": ["all", "gpt-image-2.5-flare"],
                     "overwrite": True,
                 },
             )
@@ -2506,11 +2513,10 @@ class TestIllustrateGenerateCommand:
         for line in (
             "INFO: Used style Gear",
             "WARNING: Left out reference [[Hook]] has no image file in the vault",
-            "INFO: Painted with gpt-image-2.5-flare",
-            "INFO: Harness-1.png: painted from a.png",
+            "INFO: Harness-1.png: painted with gemini-nano-banana-3 from a.png, b.png",
+            "INFO: Harness-2.png: painted with gpt-image-2.5-flare\n",
         ):
             assert line in output.err
-        assert "Harness-2.png: painted" not in output.err
 
     def test_reads_the_prompt_from_standard_input(
         self,
@@ -2532,7 +2538,7 @@ class TestIllustrateGenerateCommand:
                     "references": None,
                     "sample": None,
                     "count": 3,
-                    "model": None,
+                    "models": None,
                     "overwrite": False,
                 },
             )
