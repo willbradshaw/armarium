@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.2.1 (2026-12-24)
+
 ### Changed
 
 - Update the `setup-uv` and `paths-filter` GitHub Actions to versions that run
