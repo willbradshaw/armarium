@@ -11,6 +11,8 @@
 
 ### Changed
 
+- Teach the `illustrate-record` skill to paint with every image model when the
+  GM wants to compare them.
 - Paint with Nano Banana 3 by default when `GEMINI_API_KEY` is set;
   `armarium illustrate generate` without `--model` otherwise still paints with
   OpenAI.
