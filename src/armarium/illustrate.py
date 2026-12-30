@@ -91,14 +91,24 @@ def edges(max_edge: int) -> tuple[int, ...]:
 def _trimmed(img: "Image.Image") -> "Image.Image":
     """Crop near-uniform borders, taking the corner pixel as the border colour.
 
+    Transparent pixels count as one colour, whatever colour they hide, so a
+    transparent margin is cropped as a border.
+
     Args:
         img: The image to crop.
 
     Returns:
         Image.Image: The cropped image, or the whole image when it is uniform.
     """
-    background = Image.new(img.mode, img.size, img.getpixel((0, 0)))
-    bands = ImageChops.difference(img, background).split()
+    compared = img
+    if img.mode == "RGBA":
+        visible = img.getchannel("A").point(
+            lambda value: 255 if value > TRIM_FUZZ else 0
+        )
+        clear = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        compared = Image.composite(img, clear, visible)
+    background = Image.new(img.mode, img.size, compared.getpixel((0, 0)))
+    bands = ImageChops.difference(compared, background).split()
     combined = bands[0]
     for band in bands[1:]:
         combined = ImageChops.lighter(combined, band)

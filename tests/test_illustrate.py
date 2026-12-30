@@ -109,6 +109,24 @@ class TestTrimmed:
         img.paste(Image.new("RGB", (10, 1), border), (0, 0))
         assert _trimmed(img).size == expected
 
+    @pytest.mark.parametrize(
+        ("alpha", "expected"),
+        [(0, (4, 2)), (3, (4, 2)), (40, (7, 10))],
+    )
+    def test_crops_a_transparent_margin_whatever_colour_it_hides(
+        self, alpha: int, expected: tuple[int, int]
+    ) -> None:
+        img = Image.new("RGBA", (10, 10), (0, 0, 0, alpha))
+        img.paste(Image.new("RGBA", (5, 10), (200, 90, 30, alpha)), (5, 0))
+        img.paste(Image.new("RGBA", (4, 2), (20, 20, 20, 255)), (3, 5))
+        assert _trimmed(img).size == expected
+
+    def test_keeps_the_cropped_pixels_unchanged(self) -> None:
+        img = Image.new("RGBA", (10, 10), (200, 90, 30, 0))
+        img.paste(Image.new("RGBA", (4, 2), (20, 20, 20, 255)), (3, 5))
+        img.putpixel((4, 5), (7, 8, 9, 1))
+        assert _trimmed(img).getpixel((1, 0)) == (7, 8, 9, 1)
+
     def test_keeps_a_uniform_image_whole(self) -> None:
         assert _trimmed(Image.new("RGB", (6, 3), "blue")).size == (6, 3)
 
