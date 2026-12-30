@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed
+
+- `armarium illustrate ingest` now crops a transparent margin. Before, a
+  margin whose transparent pixels hid differing colours was kept, as image
+  models paint it.
+
 ## 1.2.1 (2026-12-24)
 
 ### Changed
